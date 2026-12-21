@@ -2,7 +2,13 @@ import { SimulationState } from "./types";
 
 const GRAVITY = 9.8;
 const DELTA_T = 1 / 120;
-export const CELL_TO_PIXEL_RATIO = 5;
+
+type InterpolationWeights = {
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+};
 
 function getInterpolationWeights(
   distanceFromLeft: number,
@@ -15,7 +21,7 @@ function getInterpolationWeights(
   const bottom = distanceFromTop / height;
   const top = 1 - bottom;
 
-  return { left, right, bottom, top }; 
+  return { left, right, bottom, top };
 }
 
 class Simulation {
@@ -210,9 +216,13 @@ class Simulation {
   }
 
   public applyGravity() {
+    const { vVelocity, map } = this.simulationState;
     for (let i = 1; i < this.width - 1; i++) {
       for (let j = 1; j < this.height - 1; j++) {
-        this.simulationState.vVel[i][j] += GRAVITY * DELTA_T;
+        // only accelerate faces between two fluid cells
+        if (map[i][j] !== 0 && map[i][j - 1] !== 0) {
+          vVelocity[i][j] += GRAVITY * DELTA_T;
+        }
       }
     }
   }

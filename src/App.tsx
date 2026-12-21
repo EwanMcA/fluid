@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import Simulation, { CELL_TO_PIXEL_RATIO } from "./simulation";
+import Simulation from "./simulation";
 
 import { draw } from "./utils";
 import Canvas from "./Canvas";

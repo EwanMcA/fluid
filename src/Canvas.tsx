@@ -1,6 +1,12 @@
-import { useEffect } from "react";
+import { RefObject, useEffect } from "react";
 
-const Canvas = ({ width, height, canvasRef }) => {
+type CanvasProps = {
+  width: number;
+  height: number;
+  canvasRef: RefObject<HTMLCanvasElement>;
+};
+
+const Canvas = ({ width, height, canvasRef }: CanvasProps) => {
   useEffect(() => {
     const resizeCanvas = () => {
       const canvas = canvasRef.current;
@@ -14,7 +20,7 @@ const Canvas = ({ width, height, canvasRef }) => {
     return () => {
       window.removeEventListener("resize", resizeCanvas);
     };
-  }, []);
+  }, [canvasRef]);
 
   return <canvas id="canvas" ref={canvasRef} width={width} height={height} />;
 };

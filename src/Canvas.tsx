@@ -1,4 +1,4 @@
-import { RefObject, useEffect } from "react";
+import { RefObject } from "react";
 
 type CanvasProps = {
   width: number;
@@ -6,22 +6,10 @@ type CanvasProps = {
   canvasRef: RefObject<HTMLCanvasElement>;
 };
 
+// The canvas keeps a fixed pixel size that is an exact multiple of the
+// simulation grid: draw() and the mouse mapping both rely on that, so it
+// must not be resized to the window.
 const Canvas = ({ width, height, canvasRef }: CanvasProps) => {
-  useEffect(() => {
-    const resizeCanvas = () => {
-      const canvas = canvasRef.current;
-      if (canvas) {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-      }
-    };
-
-    window.addEventListener("resize", resizeCanvas);
-    return () => {
-      window.removeEventListener("resize", resizeCanvas);
-    };
-  }, [canvasRef]);
-
   return <canvas id="canvas" ref={canvasRef} width={width} height={height} />;
 };
 

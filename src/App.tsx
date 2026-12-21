@@ -18,6 +18,19 @@ function App() {
     document.title = "Fluid Simulation";
     const ctx = canvasRef.current?.getContext("2d");
     const simulation = new Simulation(WIDTH, HEIGHT, 40);
+
+    const onMouseMove = (e: MouseEvent) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      // read the rect on every event so scrolling/layout changes are honoured,
+      // and map via the rendered size in case CSS scales the canvas
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * WIDTH;
+      const y = ((e.clientY - rect.top) / rect.height) * HEIGHT;
+      simulation.addSmoke(x, y);
+    };
+    window.addEventListener("mousemove", onMouseMove);
+
     const update = () => {
       simulation.step();
 

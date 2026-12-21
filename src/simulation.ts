@@ -85,23 +85,6 @@ class Simulation {
       //this.simulationState.map[width - 1][j] = 0;
     }
 
-    const rect = document.querySelector("canvas")?.getBoundingClientRect() || {
-      x: 0,
-      y: 0,
-    };
-    window.addEventListener("mousemove", (e) => {
-      const x = (e.clientX - rect.x) / 10;
-      const y = (e.clientY - rect.y) / 8;
-      for (let i = -5; i < 6; i++) {
-        for (let j = -5; j < 6; j++) {
-          if (Math.pow(i, 2) + Math.pow(j, 2) > 32) continue;
-          if (this.simulationState.map[Math.floor(x) + i][Math.floor(y) + j] === 1) {
-            this.simulationState.dye[Math.floor(x) + i][Math.floor(y) + j] = 0;
-          }
-        }
-      }
-    });
-
     for (let i = 0; i < width; i++) {
       for (let j = 0; j < height; j++) { 
         const x = i - width / 3;
@@ -112,6 +95,25 @@ class Simulation {
       }
     } 
     this.addCurrent();
+  }
+
+  // Add smoke in a disc around grid cell (x, y). Cells outside the grid or
+  // inside solids are ignored.
+  public addSmoke(x: number, y: number, radius = 5) {
+    const { dye, map } = this.simulationState;
+    const centreI = Math.floor(x);
+    const centreJ = Math.floor(y);
+    for (let di = -radius; di <= radius; di++) {
+      for (let dj = -radius; dj <= radius; dj++) {
+        if (di * di + dj * dj > radius * radius) continue;
+        const i = centreI + di;
+        const j = centreJ + dj;
+        if (i < 0 || i >= this.width || j < 0 || j >= this.height) continue;
+        if (map[i][j] === 1) {
+          dye[i][j] = 0;
+        }
+      }
+    }
   }
 
   public interpolate(

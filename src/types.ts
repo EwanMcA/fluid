@@ -4,6 +4,7 @@ export type SimulationState = {
   vVelocity: Float32Array[];
   nextVVelocity: Float32Array[];
   dye: Float32Array[];
+  nextDye: Float32Array[];
   map: Uint8Array[];
 };
 

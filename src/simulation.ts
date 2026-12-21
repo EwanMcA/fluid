@@ -162,9 +162,12 @@ class Simulation {
   }
 
   public addDye() {
-    this.simulationState.dye[1][40] = 0.0;
-    this.simulationState.dye[1][41] = 0.0;
-    this.simulationState.dye[1][42] = 0.0;
+    // a stream 3% of the grid tall, centred halfway down
+    const thickness = Math.max(1, Math.round(this.height * 0.03));
+    const start = Math.floor((this.height - thickness) / 2);
+    for (let j = start; j < start + thickness; j++) {
+      this.simulationState.dye[1][j] = 0.0;
+    }
     //for (let j = Math.floor(2 * this.height/5); j < Math.floor(4 * this.height/3); j++) {
       //this.simulationState.dye[1][j] = 2;
     //}

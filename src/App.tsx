@@ -6,10 +6,10 @@ import { draw } from "./utils";
 import Canvas from "./Canvas";
 import styles from "./App.module.css";
 
-const WIDTH = 150;
-const HEIGHT = 100;
-const scaleX = 10;
-const scaleY = 8;
+const WIDTH = 300;
+const HEIGHT = 200;
+const scaleX = 5;
+const scaleY = 4;
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);

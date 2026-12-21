@@ -51,6 +51,9 @@ class Simulation {
     const dye: Float32Array[] = Array.from({ length: width }, () =>
       new Float32Array(height).fill(1.0),
     );
+    const nextDye: Float32Array[] = Array.from({ length: width }, () =>
+      new Float32Array(height).fill(1.0),
+    );
     const map: Uint8Array[] = Array.from({ length: width }, () =>
       new Uint8Array(height).fill(1),
     );
@@ -63,6 +66,7 @@ class Simulation {
 
     this.simulationState = {
       dye,
+      nextDye,
       hVelocity,
       nextHVelocity,
       vVelocity,
@@ -326,20 +330,22 @@ class Simulation {
   }
 
   public advectDye() {
+    const { dye, nextDye, hVelocity, vVelocity, map } = this.simulationState;
+
+    // advect into a separate buffer: updating dye in place would make cells
+    // later in the sweep sample values that were already advected this step
+    for (let i = 0; i < this.width; i++) {
+      nextDye[i].set(dye[i]);
+    }
+
     for (let i = 0; i < this.width - 1; i++) {
       for (let j = 0; j < this.height - 1; j++) {
-        if (this.simulationState.map[i][j] === 0) {
+        if (map[i][j] === 0) {
           continue;
         }
 
-        const horizontalVelocity =
-          (this.simulationState.hVelocity[i][j] +
-            this.simulationState.hVelocity[i + 1][j]) /
-          2;
-        const verticalVelocity =
-          (this.simulationState.vVelocity[i][j] +
-            this.simulationState.vVelocity[i][j + 1]) /
-          2;
+        const horizontalVelocity = (hVelocity[i][j] + hVelocity[i + 1][j]) / 2;
+        const verticalVelocity = (vVelocity[i][j] + vVelocity[i][j + 1]) / 2;
 
         const x =
           this.cellWidth * i +
@@ -350,15 +356,19 @@ class Simulation {
           this.cellHeight / 2 -
           verticalVelocity * DELTA_T;
 
-        this.simulationState.dye[i][j] = this.interpolate(
+        // dye is stored at cell centres, so it is offset by half a cell
+        nextDye[i][j] = this.interpolate(
           x,
           y,
-          0.0,
-          0.0,
-          (x: number, y: number) => this.simulationState.dye[x][y],
+          this.cellWidth / 2,
+          this.cellHeight / 2,
+          (x: number, y: number) => dye[x][y],
         );
       }
     }
+
+    this.simulationState.dye = nextDye;
+    this.simulationState.nextDye = dye;
   }
 }
 

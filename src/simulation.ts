@@ -319,7 +319,6 @@ class Simulation {
         if (this.simulationState.map[i][j] === 0) {
           this.simulationState.nextHVelocity[i][j] = 0;
           this.simulationState.nextVVelocity[i][j] = 0;
-          this.simulationState.dye[i][j] = 0;
         }
       }
     }

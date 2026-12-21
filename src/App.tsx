@@ -22,7 +22,8 @@ function App() {
       simulation.step();
 
       if (ctx) {
-        draw(ctx, simulation.getState().dye);
+        const { dye, map } = simulation.getState();
+        draw(ctx, dye, map);
       }
       requestAnimationFrame(update);
     };

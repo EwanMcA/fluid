@@ -235,8 +235,8 @@ class Simulation {
   }
 
   public resetNextVelocity() {
-    for (let i = 0; i < this.width - 1; i++) {
-      for (let j = 0; j < this.height - 1; j++) {
+    for (let i = 0; i < this.width; i++) {
+      for (let j = 0; j < this.height; j++) {
         this.simulationState.nextHVelocity[i][j] = this.simulationState.hVelocity[i][j];
         this.simulationState.nextVVelocity[i][j] = this.simulationState.vVelocity[i][j];
       }
@@ -244,8 +244,8 @@ class Simulation {
   }
 
   public updateVelocity() {
-    for (let i = 0; i < this.width - 1; i++) {
-      for (let j = 0; j < this.height - 1; j++) {
+    for (let i = 0; i < this.width; i++) {
+      for (let j = 0; j < this.height; j++) {
         this.simulationState.hVelocity[i][j] = this.simulationState.nextHVelocity[i][j];
         this.simulationState.vVelocity[i][j] = this.simulationState.nextVVelocity[i][j];
       }

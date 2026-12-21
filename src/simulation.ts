@@ -128,9 +128,12 @@ class Simulation {
     const cell_j = Math.floor((clampedY - offsetY) / this.cellHeight);
     const next_cell_j = Math.min(cell_j + 1, this.height - 1);
 
+    // distances must be measured from the sample point of cell_i/cell_j,
+    // which is shifted by the field's offset; otherwise the weights fall
+    // outside [0, 1] and we extrapolate instead of interpolating
     const weights = getInterpolationWeights(
-      clampedX - cell_i * this.cellWidth,
-      clampedY - cell_j * this.cellHeight,
+      clampedX - offsetX - cell_i * this.cellWidth,
+      clampedY - offsetY - cell_j * this.cellHeight,
       this.cellWidth,
       this.cellHeight,
     );

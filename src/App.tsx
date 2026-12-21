@@ -31,6 +31,7 @@ function App() {
     };
     window.addEventListener("mousemove", onMouseMove);
 
+    let frameId = 0;
     const update = () => {
       simulation.step();
 
@@ -38,10 +39,18 @@ function App() {
         const { dye, map } = simulation.getState();
         draw(ctx, dye, map);
       }
-      requestAnimationFrame(update);
+      frameId = requestAnimationFrame(update);
     };
 
-    update()
+    update();
+
+    // Without this, every remount (React StrictMode mounts effects twice in
+    // development, as does hot reloading) left another simulation running
+    // and drawing to the same canvas, plus another mouse listener.
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("mousemove", onMouseMove);
+    };
   }, []);
 
   return (

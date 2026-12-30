@@ -37,7 +37,7 @@ function App() {
 
       if (ctx) {
         const { dye, map } = simulation.getState();
-        draw(ctx, dye, map);
+        draw(ctx, dye, map, WIDTH, HEIGHT);
       }
       frameId = requestAnimationFrame(update);
     };

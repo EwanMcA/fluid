@@ -2,6 +2,7 @@ import { SimulationState } from "./types";
 
 const GRAVITY = 9.8;
 const DELTA_T = 1 / 120;
+const RELAXATION_FACTOR = 1.9;
 
 type InterpolationWeights = {
   left: number;
@@ -31,32 +32,13 @@ class Simulation {
   cellWidth: number;
   cellHeight: number;
   private simulationState: SimulationState;
+  // relaxation factor / number of open sides for each cell, or 0 for cells the
+  // projection skips. Computed once because the map never changes.
+  private projectionScale: Float64Array;
 
   constructor(width: number, height: number, velocityIterations: number) {
-    const hVelocity: Float32Array[] = Array.from({ length: width }, () =>
-      new Float32Array(height).fill(0),
-    );
-    const nextHVelocity: Float32Array[] = Array.from({ length: width }, () =>
-      new Float32Array(height).fill(0),
-    );
-    const vVelocity: Float32Array[] = Array.from({ length: width }, () =>
-      new Float32Array(height).fill(0),
-    );
-    const nextVVelocity: Float32Array[] = Array.from({ length: width }, () =>
-      new Float32Array(height).fill(0),
-    );
-
-
-    // for scalar quantities like dye, we just make an array of arrays of floats
-    const dye: Float32Array[] = Array.from({ length: width }, () =>
-      new Float32Array(height).fill(1.0),
-    );
-    const nextDye: Float32Array[] = Array.from({ length: width }, () =>
-      new Float32Array(height).fill(1.0),
-    );
-    const map: Uint8Array[] = Array.from({ length: width }, () =>
-      new Uint8Array(height).fill(1),
-    );
+    const size = width * height;
+    const map = new Uint8Array(size).fill(1);
 
     this.width = width;
     this.height = height;
@@ -65,24 +47,24 @@ class Simulation {
     this.velocityIterations = velocityIterations;
 
     this.simulationState = {
-      dye,
-      nextDye,
-      hVelocity,
-      nextHVelocity,
-      vVelocity,
-      nextVVelocity,
+      dye: new Float32Array(size).fill(1.0),
+      nextDye: new Float32Array(size).fill(1.0),
+      hVelocity: new Float32Array(size),
+      nextHVelocity: new Float32Array(size),
+      vVelocity: new Float32Array(size),
+      nextVVelocity: new Float32Array(size),
       map,
     };
 
     for (let i = 0; i < width; i++) {
-      this.simulationState.map[i][0] = 0;
-      this.simulationState.map[i][height - 1] = 0;
+      map[i * height] = 0;
+      map[i * height + height - 1] = 0;
     }
 
     for (let j = 0; j < height; j++) {
-      this.simulationState.map[0][j] = 0;
+      map[j] = 0;
       // Let the dye flow out of the right side of the simulation
-      //this.simulationState.map[width - 1][j] = 0;
+      //map[(width - 1) * height + j] = 0;
     }
 
     for (let i = 0; i < width; i++) {
@@ -90,11 +72,29 @@ class Simulation {
         const x = i - width / 3;
         const y = j - height / 2;
         if (Math.pow(x, 2) + Math.pow(y, 2) < 200) {
-          this.simulationState.map[i][j] = 0;
+          map[i * height + j] = 0;
         }
       }
     } 
+    this.projectionScale = this.buildProjectionScale();
     this.addCurrent();
+  }
+
+  private buildProjectionScale(): Float64Array {
+    const { width, height } = this;
+    const { map } = this.simulationState;
+    const scale = new Float64Array(width * height);
+    for (let i = 1; i < width - 1; i++) {
+      for (let j = 1; j < height - 1; j++) {
+        const cell = i * height + j;
+        const openSides =
+          map[cell + 1] + map[cell + height] + map[cell - 1] + map[cell - height];
+        if (map[cell] !== 0 && openSides !== 0) {
+          scale[cell] = RELAXATION_FACTOR / openSides;
+        }
+      }
+    }
+    return scale;
   }
 
   // Add smoke in a disc around grid cell (x, y). Cells outside the grid or
@@ -109,8 +109,9 @@ class Simulation {
         const i = centreI + di;
         const j = centreJ + dj;
         if (i < 0 || i >= this.width || j < 0 || j >= this.height) continue;
-        if (map[i][j] === 1) {
-          dye[i][j] = 0;
+        const cell = i * this.height + j;
+        if (map[cell] === 1) {
+          dye[cell] = 0;
         }
       }
     }
@@ -121,7 +122,7 @@ class Simulation {
     inputY: number,
     offsetX: number, // some fields are offset from the cell boundaries
     offsetY: number,
-    getter: (x: number, y: number) => number,
+    field: Float32Array,
   ): number {
     const clampedX = Math.max(this.cellWidth, Math.min(inputX, (this.width - 1) * this.cellWidth));
     const clampedY = Math.max(
@@ -144,10 +145,10 @@ class Simulation {
       this.cellHeight,
     );
 
-    const fieldTopLeft = getter(cell_i, cell_j);
-    const fieldTopRight = getter(next_cell_i, cell_j);
-    const fieldBottomLeft = getter(cell_i, next_cell_j);
-    const fieldBottomRight = getter(next_cell_i, next_cell_j);
+    const fieldTopLeft = field[cell_i * this.height + cell_j];
+    const fieldTopRight = field[next_cell_i * this.height + cell_j];
+    const fieldBottomLeft = field[cell_i * this.height + next_cell_j];
+    const fieldBottomRight = field[next_cell_i * this.height + next_cell_j];
 
     return weights.left * weights.top * fieldTopLeft +
       weights.right * weights.top * fieldTopRight +
@@ -157,7 +158,7 @@ class Simulation {
 
   public addCurrent() {
     for (let j = 0; j < this.height; j++) {
-      this.simulationState.hVelocity[1][j] = 2;
+      this.simulationState.hVelocity[this.height + j] = 2;
     }
   }
 
@@ -166,65 +167,74 @@ class Simulation {
     const thickness = Math.max(1, Math.round(this.height * 0.03));
     const start = Math.floor((this.height - thickness) / 2);
     for (let j = start; j < start + thickness; j++) {
-      this.simulationState.dye[1][j] = 0.0;
+      this.simulationState.dye[this.height + j] = 0.0;
     }
     //for (let j = Math.floor(2 * this.height/5); j < Math.floor(4 * this.height/3); j++) {
-      //this.simulationState.dye[1][j] = 2;
+      //this.simulationState.dye[this.height + j] = 2;
     //}
   }
 
   public step() {
     //this.applyGravity();
     this.addDye();
-    const hVel = this.simulationState.hVelocity;
-    const vVel = this.simulationState.vVelocity;
-    const map = this.simulationState.map;
-    const relaxationFactor = 1.9;
+    this.project();
+    this.setEdgeVelocities();
+    this.advect();
+    this.advectDye();
+  }
+
+  // Push the velocities towards zero divergence, so that as much fluid leaves
+  // each cell as enters it.
+  private project() {
+    const { height, projectionScale } = this;
+    const { hVelocity, vVelocity, map } = this.simulationState;
 
     for (let n = 0; n < this.velocityIterations; n++) {
       for (let i = 1; i < this.width - 1; i++) {
-        for (let j = 1; j < this.height - 1; j++) {
-          if (map[i][j] === 0) {
+        const lastCell = i * height + height - 1;
+        for (let cell = i * height + 1; cell < lastCell; cell++) {
+          const scale = projectionScale[cell];
+          if (scale === 0) {
             continue;
           }
 
-          const openSides =
-            map[i][j + 1] + map[i + 1][j] + map[i][j - 1] + map[i - 1][j];
+          const left = cell - height;
+          const right = cell + height;
+          const above = cell - 1;
+          const below = cell + 1;
 
-          if (openSides === 0) {
-            continue;
-          }
-
-          // calculate fluid divergence
           const divergence =
-            hVel[i + 1][j] -
-            hVel[i][j] +
-            vVel[i][j + 1] -
-            vVel[i][j];
-          const divergenceFactor = (divergence / openSides) * relaxationFactor;
+            hVelocity[right] -
+            hVelocity[cell] +
+            vVelocity[below] -
+            vVelocity[cell];
+          const correction = divergence * scale;
 
-          // update velocities 
           // into cell
-          vVel[i][j] += divergenceFactor * map[i][j - 1];
-          hVel[i][j] += divergenceFactor * map[i - 1][j];
+          vVelocity[cell] += correction * map[above];
+          hVelocity[cell] += correction * map[left];
           // out of cell
-          hVel[i + 1][j] -= divergenceFactor * map[i + 1][j];
-          vVel[i][j + 1] -= divergenceFactor * map[i][j + 1];
+          hVelocity[right] -= correction * map[right];
+          vVelocity[below] -= correction * map[below];
         }
       }
     }
+  }
 
-    // set edge velocities
-    for (let i = 0; i < this.width; i++) {
-      hVel[i][0] = hVel[i][1];
-      hVel[i][this.height - 1] = hVel[i][this.height - 2];
+  // Copy velocities from the neighbouring cells onto the edges of the grid.
+  private setEdgeVelocities() {
+    const { width, height } = this;
+    const { hVelocity, vVelocity } = this.simulationState;
+    for (let i = 0; i < width; i++) {
+      const column = i * height;
+      hVelocity[column] = hVelocity[column + 1];
+      hVelocity[column + height - 1] = hVelocity[column + height - 2];
     }
-    for (let j = 0; j < this.height; j++) {
-      vVel[0][j] = vVel[1][j];
-      vVel[this.width - 1][j] = vVel[this.width - 2][j];
+    const lastColumn = (width - 1) * height;
+    for (let j = 0; j < height; j++) {
+      vVelocity[j] = vVelocity[height + j];
+      vVelocity[lastColumn + j] = vVelocity[lastColumn - height + j];
     }
-    this.advect();
-    this.advectDye();
   }
 
   public applyGravity() {
@@ -232,8 +242,9 @@ class Simulation {
     for (let i = 1; i < this.width - 1; i++) {
       for (let j = 1; j < this.height - 1; j++) {
         // only accelerate faces between two fluid cells
-        if (map[i][j] !== 0 && map[i][j - 1] !== 0) {
-          vVelocity[i][j] += GRAVITY * DELTA_T;
+        const cell = i * this.height + j;
+        if (map[cell] !== 0 && map[cell - 1] !== 0) {
+          vVelocity[cell] += GRAVITY * DELTA_T;
         }
       }
     }
@@ -244,41 +255,39 @@ class Simulation {
   }
 
   public resetNextVelocity() {
-    for (let i = 0; i < this.width; i++) {
-      for (let j = 0; j < this.height; j++) {
-        this.simulationState.nextHVelocity[i][j] = this.simulationState.hVelocity[i][j];
-        this.simulationState.nextVVelocity[i][j] = this.simulationState.vVelocity[i][j];
-      }
-    }
+    const state = this.simulationState;
+    state.nextHVelocity.set(state.hVelocity);
+    state.nextVVelocity.set(state.vVelocity);
   }
 
   public updateVelocity() {
-    for (let i = 0; i < this.width; i++) {
-      for (let j = 0; j < this.height; j++) {
-        this.simulationState.hVelocity[i][j] = this.simulationState.nextHVelocity[i][j];
-        this.simulationState.vVelocity[i][j] = this.simulationState.nextVVelocity[i][j];
-      }
-    }
+    const state = this.simulationState;
+    state.hVelocity.set(state.nextHVelocity);
+    state.vVelocity.set(state.nextVVelocity);
   }
 
   public advect() {
     this.resetNextVelocity();
+    const { height } = this;
+    const { hVelocity, nextHVelocity, vVelocity, nextVVelocity, map } =
+      this.simulationState;
 
     for (let i = 1; i < this.width; i++) {
       for (let j = 1; j < this.height; j++) {
-        if (this.simulationState.map[i][j] === 0) {
+        const cell = i * height + j;
+        if (map[cell] === 0) {
           continue;
         }
 
         // calculate new horizontal velocity
-        if (this.simulationState.map[i - 1][j] !== 0 && j < this.height - 1) {
-          const horizontalVelocity = this.simulationState.hVelocity[i][j];
+        if (map[cell - height] !== 0 && j < this.height - 1) {
+          const horizontalVelocity = hVelocity[cell];
 
           const verticalVelocity =
-            (this.simulationState.vVelocity[i - 1][j] +
-              this.simulationState.vVelocity[i][j] +
-              this.simulationState.vVelocity[i - 1][j + 1] +
-              this.simulationState.vVelocity[i][j + 1]) /
+            (vVelocity[cell - height] +
+              vVelocity[cell] +
+              vVelocity[cell - height + 1] +
+              vVelocity[cell + 1]) /
             4;
 
           const x = this.cellWidth * i - horizontalVelocity * DELTA_T;
@@ -287,24 +296,24 @@ class Simulation {
             this.cellHeight / 2 -
             verticalVelocity * DELTA_T;
 
-          this.simulationState.nextHVelocity[i][j] = this.interpolate(
+          nextHVelocity[cell] = this.interpolate(
             x,
             y,
             0,
             this.cellHeight / 2,
-            (x: number, y: number) => this.simulationState.hVelocity[x][y],
+            hVelocity,
           );
         }
 
         // calculate new vertical velocity
-        if (this.simulationState.map[i][j - 1] !== 0 && i < this.width - 1) {
+        if (map[cell - 1] !== 0 && i < this.width - 1) {
           const horizontalVelocity =
-            (this.simulationState.hVelocity[i][j - 1] +
-              this.simulationState.hVelocity[i + 1][j - 1] +
-              this.simulationState.hVelocity[i][j] +
-              this.simulationState.hVelocity[i + 1][j]) /
+            (hVelocity[cell - 1] +
+              hVelocity[cell + height - 1] +
+              hVelocity[cell] +
+              hVelocity[cell + height]) /
             4;
-          const verticalVelocity = this.simulationState.vVelocity[i][j];
+          const verticalVelocity = vVelocity[cell];
 
           const x =
             this.cellWidth * i +
@@ -312,45 +321,43 @@ class Simulation {
             horizontalVelocity * DELTA_T;
           const y = this.cellHeight * j - verticalVelocity * DELTA_T;
 
-          this.simulationState.nextVVelocity[i][j] = this.interpolate(
+          nextVVelocity[cell] = this.interpolate(
             x,
             y,
             this.cellWidth / 2,
             0,
-            (x: number, y: number) => this.simulationState.vVelocity[x][y],
+            vVelocity,
           );
         }
       }
     }
 
-    for (let i = 0; i < this.width; i++) {
-      for (let j = 0; j < this.height; j++) {
-        if (this.simulationState.map[i][j] === 0) {
-          this.simulationState.nextHVelocity[i][j] = 0;
-          this.simulationState.nextVVelocity[i][j] = 0;
-        }
+    for (let cell = 0; cell < map.length; cell++) {
+      if (map[cell] === 0) {
+        nextHVelocity[cell] = 0;
+        nextVVelocity[cell] = 0;
       }
     }
     this.updateVelocity();
   }
 
   public advectDye() {
+    const { height } = this;
     const { dye, nextDye, hVelocity, vVelocity, map } = this.simulationState;
 
     // advect into a separate buffer: updating dye in place would make cells
     // later in the sweep sample values that were already advected this step
-    for (let i = 0; i < this.width; i++) {
-      nextDye[i].set(dye[i]);
-    }
+    nextDye.set(dye);
 
     for (let i = 0; i < this.width - 1; i++) {
       for (let j = 0; j < this.height - 1; j++) {
-        if (map[i][j] === 0) {
+        const cell = i * height + j;
+        if (map[cell] === 0) {
           continue;
         }
 
-        const horizontalVelocity = (hVelocity[i][j] + hVelocity[i + 1][j]) / 2;
-        const verticalVelocity = (vVelocity[i][j] + vVelocity[i][j + 1]) / 2;
+        const horizontalVelocity = (hVelocity[cell] + hVelocity[cell + height]) / 2;
+        const verticalVelocity = (vVelocity[cell] + vVelocity[cell + 1]) / 2;
 
         const x =
           this.cellWidth * i +
@@ -362,12 +369,12 @@ class Simulation {
           verticalVelocity * DELTA_T;
 
         // dye is stored at cell centres, so it is offset by half a cell
-        nextDye[i][j] = this.interpolate(
+        nextDye[cell] = this.interpolate(
           x,
           y,
           this.cellWidth / 2,
           this.cellHeight / 2,
-          (x: number, y: number) => dye[x][y],
+          dye,
         );
       }
     }

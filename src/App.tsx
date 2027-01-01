@@ -3,23 +3,22 @@ import { useEffect, useRef, useState } from "react";
 import Simulation from "./simulation";
 
 import { DEFAULT_SHAPE, SHAPES, SHAPE_NAMES, ShapeName } from "./shapes";
-import { draw } from "./utils";
+import { canvasSize, createRenderer, toGrid } from "./renderer";
 import Canvas from "./Canvas";
 import styles from "./App.module.css";
 
 const WIDTH = 300;
 const HEIGHT = 200;
-const scaleX = 5;
-const scaleY = 4;
+const CANVAS_SIZE = canvasSize(WIDTH, HEIGHT);
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [shape, setShape] = useState<ShapeName>(DEFAULT_SHAPE);
 
   useEffect(() => {
-    document.title = "Fluid Simulation";
     const ctx = canvasRef.current?.getContext("2d");
     const simulation = new Simulation(WIDTH, HEIGHT, 40, shape);
+    const render = ctx && createRenderer(ctx, simulation);
 
     const onPointer = (e: PointerEvent) => {
       const canvas = canvasRef.current;
@@ -27,8 +26,11 @@ function App() {
       // read the rect on every event so scrolling/layout changes are honoured,
       // and map via the rendered size in case CSS scales the canvas
       const rect = canvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * WIDTH;
-      const y = ((e.clientY - rect.top) / rect.height) * HEIGHT;
+      const { x, y } = toGrid(
+        simulation,
+        (e.clientX - rect.left) / rect.width,
+        (e.clientY - rect.top) / rect.height,
+      );
       simulation.addSmoke(x, y);
     };
     // pointer events cover mouse, touch and pen; pointerdown makes taps work
@@ -38,11 +40,7 @@ function App() {
     let frameId = 0;
     const update = () => {
       simulation.step();
-
-      if (ctx) {
-        const { dye, map } = simulation.getState();
-        draw(ctx, dye, map, WIDTH, HEIGHT);
-      }
+      render?.();
       frameId = requestAnimationFrame(update);
     };
 
@@ -59,31 +57,28 @@ function App() {
   }, [shape]); // choosing a shape starts a new simulation
 
   return (
-    <div className={styles.app_container}>
-      <header className={styles.header}>
-        <h1>Fluid Simulation</h1>
-        <label className={styles.shape_menu}>
-          Shape
-          <select
-            value={shape}
-            onChange={(e) => setShape(e.target.value as ShapeName)}
-          >
-            {SHAPE_NAMES.map((name) => (
-              <option key={name} value={name}>
-                {SHAPES[name].label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
-      <div className={styles.canvas_area}>
-        <Canvas
-          canvasRef={canvasRef}
-          width={WIDTH * scaleX}
-          height={HEIGHT * scaleY}
-        />
+    <main className={styles.page}>
+      <div className={styles.content}>
+        <header className={styles.header}>
+          <h1>Fluid Simulation</h1>
+          <label className={styles.shape_menu}>
+            <span>Shape</span>
+            <select
+              value={shape}
+              onChange={(e) => setShape(e.target.value as ShapeName)}
+            >
+              {SHAPE_NAMES.map((name) => (
+                <option key={name} value={name}>
+                  {SHAPES[name].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </header>
+        <Canvas canvasRef={canvasRef} {...CANVAS_SIZE} />
+        <p className={styles.hint}>Move across the flow to add smoke.</p>
       </div>
-    </div>
+    </main>
   );
 }
 

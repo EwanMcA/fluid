@@ -1,57 +1,39 @@
-.app_container {
-  display: flex;
-  flex-direction: column;
+.page {
   box-sizing: border-box;
-  width: 100%;
   height: 100vh;
   height: 100dvh; /* excludes mobile browser toolbars */
-  padding: 1rem;
-  gap: 1rem;
+  padding: 1.25rem;
 }
 
-.header {
+.content {
+  --gap: 0.75rem;
+  --header-height: 44px;
+  --hint-height: 1.25rem;
+  /* everything in the column except the canvas */
+  --other-height: calc(
+    var(--header-height) + var(--hint-height) + 2 * var(--gap)
+  );
+
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-
-  h1 {
-    margin: 0;
-    font-size: clamp(1.75rem, 7vw, 3rem);
-    line-height: 1.2;
-    text-align: center;
-  }
-}
-
-.shape_menu {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-
-  select {
-    min-height: 44px; /* comfortable touch target */
-    padding: 0.4em 0.6em;
-    border: 1px solid #444;
-    border-radius: 8px;
-    background-color: #1a1a1a;
-    color: #ddd;
-    font: inherit;
-    cursor: pointer;
-  }
-}
-
-/* Takes the space left below the header; the canvas is sized to fit it. */
-.canvas_area {
-  flex: 1;
-  min-height: 0;
+  gap: var(--gap);
+  height: 100%;
   container-type: size;
+
+  > * {
+    box-sizing: border-box;
+    /* as large as fits both ways at the canvas's 1490 x 990 shape */
+    width: min(100cqw, (100cqh - var(--other-height)) * 1490 / 990, 1490px);
+  }
 
   canvas {
     display: block;
-    /* as large as fits both ways at the canvas's 1500 x 800 shape */
-    width: min(100cqw, 100cqh * 1500 / 800, 1500px);
     height: auto;
-    margin: 0 auto;
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px #cbd5e1,
+      0 4px 16px rgb(30 41 59 / 8%);
     /* dragging a finger adds smoke rather than scrolling or selecting */
     touch-action: none;
     user-select: none;
@@ -60,20 +42,92 @@
   }
 }
 
-/* Phones held sideways: keep the header to one slim row. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .app_container {
-    padding: 0.5rem;
-    gap: 0.5rem;
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: var(--header-height);
+
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+}
+
+.shape_menu {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  color: #526077;
+  font-size: 0.875rem;
+
+  select {
+    min-width: 0;
+    height: 44px; /* comfortable touch target */
+    padding: 0 2.25rem 0 0.875rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    appearance: none;
+    background: #fff
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23526077' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E")
+      no-repeat right 0.875rem center;
+    color: #1e293b;
+    font: inherit;
+    font-size: 1rem; /* any smaller and iOS zooms in on focus */
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:hover {
+      border-color: #94a3b8;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #475569;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.hint {
+  margin: 0;
+  color: #526077;
+  font-size: 0.875rem;
+  line-height: var(--hint-height);
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: 1rem;
   }
 
-  .header {
-    flex-direction: row;
-    justify-content: center;
-    gap: 1.5rem;
+  /* hidden visually, but still names the menu for screen readers */
+  .shape_menu span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 
-    h1 {
-      font-size: 1.25rem;
-    }
+/* Phones held sideways: leave as much height as possible for the canvas. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .page {
+    padding: 0.5rem;
+  }
+
+  .content {
+    --gap: 0.5rem;
+    --other-height: calc(var(--header-height) + var(--gap));
+  }
+
+  .hint {
+    display: none;
   }
 }

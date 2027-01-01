@@ -1,9 +1,11 @@
+import { Dye } from "./types";
+
 // colour used for solid cells (walls and obstacles)
 const SOLID_COLOUR = [80, 90, 110];
 
 export const draw = (
   ctx: CanvasRenderingContext2D,
-  field: Float32Array,
+  [red, green, blue]: Dye,
   map: Uint8Array,
   fieldWidth: number,
   fieldHeight: number,
@@ -15,10 +17,7 @@ export const draw = (
 
   for (let i = 0; i < fieldWidth; i++) {
     for (let j = 0; j < fieldHeight; j++) {
-      //const value = (field[i-1][j-1] + field[i+1][j-1]
-          //+ field[i-1][j + 1] + field[i+1][j+1])*10 / 4;
       const cell = i * fieldHeight + j;
-      const value = field[cell];
 
       // fill in scaled up canvas image data
       for (let x = 0; x < scaleX; x++) {
@@ -29,9 +28,9 @@ export const draw = (
             imageData.data[index + 1] = SOLID_COLOUR[1];
             imageData.data[index + 2] = SOLID_COLOUR[2];
           } else {
-            imageData.data[index] = 255 * value;
-            imageData.data[index + 1] = 255 * value;
-            imageData.data[index + 2] = 255 * value;
+            imageData.data[index] = 255 * red[cell];
+            imageData.data[index + 1] = 255 * green[cell];
+            imageData.data[index + 2] = 255 * blue[cell];
           }
           imageData.data[index + 3] = 255;
         }

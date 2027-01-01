@@ -1,8 +1,28 @@
-import { SimulationState } from "./types";
+import { Colour, Dye, SimulationState } from "./types";
 
 const GRAVITY = 9.8;
 const DELTA_T = 1 / 120;
 const RELAXATION_FACTOR = 1.9;
+
+// Smoke streams entering from the left, listed top to bottom. They are centred
+// on the middle of the grid; sizes are fractions of the grid's height.
+const STREAM_COLOURS: Colour[] = [
+  [0.9, 0.1, 0.15], // red
+  [1.0, 0.5, 0.0], // orange
+  [0.95, 0.8, 0.0], // yellow
+  [0.1, 0.65, 0.25], // green
+  [0.0, 0.65, 0.85], // cyan
+  [0.1, 0.25, 0.85], // blue
+  [0.55, 0.15, 0.75], // purple
+];
+const STREAM_THICKNESS = 0.03;
+const STREAM_SPACING = 0.07; // centre to centre
+
+const createDye = (size: number): Dye => [
+  new Float32Array(size).fill(1.0),
+  new Float32Array(size).fill(1.0),
+  new Float32Array(size).fill(1.0),
+];
 
 type InterpolationWeights = {
   left: number;
@@ -47,8 +67,8 @@ class Simulation {
     this.velocityIterations = velocityIterations;
 
     this.simulationState = {
-      dye: new Float32Array(size).fill(1.0),
-      nextDye: new Float32Array(size).fill(1.0),
+      dye: createDye(size),
+      nextDye: createDye(size),
       hVelocity: new Float32Array(size),
       nextHVelocity: new Float32Array(size),
       vVelocity: new Float32Array(size),
@@ -97,7 +117,7 @@ class Simulation {
     return scale;
   }
 
-  // Add smoke in a disc around grid cell (x, y). Cells outside the grid or
+  // Add black smoke in a disc around grid cell (x, y). Cells outside the grid or
   // inside solids are ignored.
   public addSmoke(x: number, y: number, radius = 5) {
     const { dye, map } = this.simulationState;
@@ -111,7 +131,7 @@ class Simulation {
         if (i < 0 || i >= this.width || j < 0 || j >= this.height) continue;
         const cell = i * this.height + j;
         if (map[cell] === 1) {
-          dye[cell] = 0;
+          for (const channel of dye) channel[cell] = 0;
         }
       }
     }
@@ -163,15 +183,23 @@ class Simulation {
   }
 
   public addDye() {
-    // a stream 3% of the grid tall, centred halfway down
-    const thickness = Math.max(1, Math.round(this.height * 0.03));
-    const start = Math.floor((this.height - thickness) / 2);
-    for (let j = start; j < start + thickness; j++) {
-      this.simulationState.dye[this.height + j] = 0.0;
-    }
-    //for (let j = Math.floor(2 * this.height/5); j < Math.floor(4 * this.height/3); j++) {
-      //this.simulationState.dye[this.height + j] = 2;
-    //}
+    const { height } = this;
+    const { dye, map } = this.simulationState;
+    const thickness = Math.max(1, Math.round(height * STREAM_THICKNESS));
+
+    STREAM_COLOURS.forEach((colour, n) => {
+      const offset = (n - (STREAM_COLOURS.length - 1) / 2) * STREAM_SPACING;
+      const start = Math.round(height * (0.5 + offset) - thickness / 2);
+      for (let j = start; j < start + thickness; j++) {
+        if (j < 0 || j >= height || map[height + j] === 0) continue;
+        for (let c = 0; c < dye.length; c++) {
+          // Also colour the wall behind the inlet: advection samples it, and
+          // would otherwise dilute the stream with white.
+          dye[c][j] = colour[c];
+          dye[c][height + j] = colour[c];
+        }
+      }
+    });
   }
 
   public step() {
@@ -347,7 +375,7 @@ class Simulation {
 
     // advect into a separate buffer: updating dye in place would make cells
     // later in the sweep sample values that were already advected this step
-    nextDye.set(dye);
+    dye.forEach((channel, c) => nextDye[c].set(channel));
 
     for (let i = 0; i < this.width - 1; i++) {
       for (let j = 0; j < this.height - 1; j++) {
@@ -369,13 +397,15 @@ class Simulation {
           verticalVelocity * DELTA_T;
 
         // dye is stored at cell centres, so it is offset by half a cell
-        nextDye[cell] = this.interpolate(
-          x,
-          y,
-          this.cellWidth / 2,
-          this.cellHeight / 2,
-          dye,
-        );
+        for (let c = 0; c < dye.length; c++) {
+          nextDye[c][cell] = this.interpolate(
+            x,
+            y,
+            this.cellWidth / 2,
+            this.cellHeight / 2,
+            dye[c],
+          );
+        }
       }
     }
 

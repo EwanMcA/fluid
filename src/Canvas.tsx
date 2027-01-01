@@ -7,7 +7,7 @@ type CanvasProps = {
 };
 
 // The canvas's pixel size is fixed at an exact multiple of the simulation grid,
-// which draw() relies on, so width and height must not follow the window. CSS
+// which the renderer relies on, so width and height must not follow the window. CSS
 // scales the result to fit the screen instead.
 const Canvas = ({ width, height, canvasRef }: CanvasProps) => {
   return <canvas id="canvas" ref={canvasRef} width={width} height={height} />;

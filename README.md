@@ -1,30 +1,26 @@
-# React + TypeScript + Vite
+# Fluid Simulation
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+An interactive 2D wind tunnel that runs in the browser. Streams of coloured
+smoke flow past an obstacle; choose its shape from the menu, and move the
+pointer (or drag a finger) across the flow to add smoke of your own.
 
-Currently, two official plugins are available:
+Built with React, TypeScript and Vite. The simulation itself has no
+dependencies.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Development
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
-
-- Configure the top-level `parserOptions` property like this:
-
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-  },
-}
+```sh
+yarn install
+yarn dev      # start a development server
+yarn lint     # check the code
+yarn build    # type-check and build to dist/
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+Pushing to `main` deploys to GitHub Pages.
+
+## Code
+
+- `src/simulation.ts`: the fluid solver
+- `src/shapes.ts`: the obstacle shapes
+- `src/renderer.ts`: drawing the simulation to a canvas
+- `src/App.tsx`: the page and its controls

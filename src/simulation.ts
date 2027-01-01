@@ -50,6 +50,7 @@ class Simulation {
   width: number;
   height: number;
   velocityIterations: number;
+  private shape: ShapeName;
   cellWidth: number;
   cellHeight: number;
   private simulationState: SimulationState;
@@ -71,6 +72,7 @@ class Simulation {
     this.cellWidth = 0.01;
     this.cellHeight = 0.01;
     this.velocityIterations = velocityIterations;
+    this.shape = shape;
 
     this.simulationState = {
       dye: createDye(size),
@@ -93,16 +95,21 @@ class Simulation {
       //map[(width - 1) * height + j] = 0;
     }
 
-    const { isSolid } = SHAPES[shape];
     for (let i = 0; i < width; i++) {
       for (let j = 0; j < height; j++) {
-        if (isSolid(i - width / 3, j - height / 2)) {
+        if (this.isObstacle(i, j)) {
           map[i * height + j] = 0;
         }
       }
     }
     this.projectionScale = this.buildProjectionScale();
     this.addCurrent();
+  }
+
+  // Whether the obstacle covers a point, in grid cells. Whole numbers are the
+  // centres of cells.
+  public isObstacle(x: number, y: number): boolean {
+    return SHAPES[this.shape].isSolid(x - this.width / 3, y - this.height / 2);
   }
 
   private buildProjectionScale(): Float64Array {

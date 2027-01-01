@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import Simulation from "./simulation";
 
+import { DEFAULT_SHAPE, SHAPES, SHAPE_NAMES, ShapeName } from "./shapes";
 import { draw } from "./utils";
 import Canvas from "./Canvas";
 import styles from "./App.module.css";
@@ -13,11 +14,12 @@ const scaleY = 4;
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [shape, setShape] = useState<ShapeName>(DEFAULT_SHAPE);
 
   useEffect(() => {
     document.title = "Fluid Simulation";
     const ctx = canvasRef.current?.getContext("2d");
-    const simulation = new Simulation(WIDTH, HEIGHT, 40);
+    const simulation = new Simulation(WIDTH, HEIGHT, 40, shape);
 
     const onMouseMove = (e: MouseEvent) => {
       const canvas = canvasRef.current;
@@ -51,11 +53,24 @@ function App() {
       cancelAnimationFrame(frameId);
       window.removeEventListener("mousemove", onMouseMove);
     };
-  }, []);
+  }, [shape]); // choosing a shape starts a new simulation
 
   return (
     <div className={styles.app_container}>
       <h1>Fluid Simulation</h1>
+      <label className={styles.shape_menu}>
+        Shape
+        <select
+          value={shape}
+          onChange={(e) => setShape(e.target.value as ShapeName)}
+        >
+          {SHAPE_NAMES.map((name) => (
+            <option key={name} value={name}>
+              {SHAPES[name].label}
+            </option>
+          ))}
+        </select>
+      </label>
       <Canvas canvasRef={canvasRef} width={WIDTH*scaleX} height={HEIGHT*scaleY} />
     </div>
   );

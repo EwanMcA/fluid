@@ -6,9 +6,9 @@ type CanvasProps = {
   canvasRef: RefObject<HTMLCanvasElement>;
 };
 
-// The canvas keeps a fixed pixel size that is an exact multiple of the
-// simulation grid: draw() and the mouse mapping both rely on that, so it
-// must not be resized to the window.
+// The canvas's pixel size is fixed at an exact multiple of the simulation grid,
+// which draw() relies on, so width and height must not follow the window. CSS
+// scales the result to fit the screen instead.
 const Canvas = ({ width, height, canvasRef }: CanvasProps) => {
   return <canvas id="canvas" ref={canvasRef} width={width} height={height} />;
 };

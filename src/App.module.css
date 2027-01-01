@@ -8,10 +8,10 @@
 .content {
   --gap: 0.75rem;
   --header-height: 44px;
-  --hint-height: 1.25rem;
+  --footer-height: 1.25rem;
   /* everything in the column except the canvas */
   --other-height: calc(
-    var(--header-height) + var(--hint-height) + 2 * var(--gap)
+    var(--header-height) + var(--footer-height) + 2 * var(--gap)
   );
 
   display: flex;
@@ -59,7 +59,13 @@
   }
 }
 
-.shape_menu {
+.menus {
+  display: flex;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.menu {
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -94,11 +100,30 @@
   }
 }
 
-.hint {
-  margin: 0;
+.footer {
+  display: flex;
+  flex-wrap: wrap; /* the legend goes below the hint on narrow phones */
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
   color: #526077;
   font-size: 0.875rem;
-  line-height: var(--hint-height);
+  line-height: var(--footer-height);
+
+  p {
+    margin: 0;
+  }
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.legend_bar {
+  width: 7rem;
+  height: 0.5rem;
+  border-radius: 999px;
 }
 
 @media (max-width: 480px) {
@@ -106,13 +131,27 @@
     padding: 1rem;
   }
 
-  /* hidden visually, but still names the menu for screen readers */
-  .shape_menu span {
+  /* hidden visually to save room, but still there for screen readers */
+  .header h1,
+  .menu span {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  .menus {
+    flex: 1;
+    gap: 0.5rem;
+  }
+
+  .menu {
+    flex: 1 1 auto;
+
+    select {
+      width: 100%;
+    }
   }
 }
 
@@ -127,7 +166,7 @@
     --other-height: calc(var(--header-height) + var(--gap));
   }
 
-  .hint {
+  .footer {
     display: none;
   }
 }

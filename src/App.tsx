@@ -3,7 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import Simulation from "./simulation";
 
 import { DEFAULT_SHAPE, SHAPES, SHAPE_NAMES, ShapeName } from "./shapes";
-import { canvasSize, createRenderer, toGrid } from "./renderer";
+import {
+  COLOUR_MODES,
+  COLOUR_MODE_NAMES,
+  ColourMode,
+  DEFAULT_COLOUR_MODE,
+  SPEED_GRADIENT,
+  canvasSize,
+  createRenderer,
+  toGrid,
+} from "./renderer";
 import Canvas from "./Canvas";
 import styles from "./App.module.css";
 
@@ -14,6 +23,14 @@ const CANVAS_SIZE = canvasSize(WIDTH, HEIGHT);
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [shape, setShape] = useState<ShapeName>(DEFAULT_SHAPE);
+  const [colourMode, setColourMode] = useState<ColourMode>(DEFAULT_COLOUR_MODE);
+
+  // The mode for the next frame. Held in a ref so that changing it does not
+  // restart the simulation.
+  const colourModeRef = useRef(colourMode);
+  useEffect(() => {
+    colourModeRef.current = colourMode;
+  }, [colourMode]);
 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
@@ -40,7 +57,7 @@ function App() {
     let frameId = 0;
     const update = () => {
       simulation.step();
-      render?.();
+      render?.(colourModeRef.current);
       frameId = requestAnimationFrame(update);
     };
 
@@ -61,22 +78,49 @@ function App() {
       <div className={styles.content}>
         <header className={styles.header}>
           <h1>Fluid Simulation</h1>
-          <label className={styles.shape_menu}>
-            <span>Shape</span>
-            <select
-              value={shape}
-              onChange={(e) => setShape(e.target.value as ShapeName)}
-            >
-              {SHAPE_NAMES.map((name) => (
-                <option key={name} value={name}>
-                  {SHAPES[name].label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className={styles.menus}>
+            <label className={styles.menu}>
+              <span>Colour by</span>
+              <select
+                value={colourMode}
+                onChange={(e) => setColourMode(e.target.value as ColourMode)}
+              >
+                {COLOUR_MODE_NAMES.map((name) => (
+                  <option key={name} value={name}>
+                    {COLOUR_MODES[name].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.menu}>
+              <span>Shape</span>
+              <select
+                value={shape}
+                onChange={(e) => setShape(e.target.value as ShapeName)}
+              >
+                {SHAPE_NAMES.map((name) => (
+                  <option key={name} value={name}>
+                    {SHAPES[name].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </header>
         <Canvas canvasRef={canvasRef} {...CANVAS_SIZE} />
-        <p className={styles.hint}>Move across the flow to add smoke.</p>
+        <footer className={styles.footer}>
+          <p>Move across the flow to add smoke.</p>
+          {colourMode === "speed" && (
+            <div className={styles.legend}>
+              <span>Slow</span>
+              <div
+                className={styles.legend_bar}
+                style={{ background: SPEED_GRADIENT }}
+              />
+              <span>Fast</span>
+            </div>
+          )}
+        </footer>
       </div>
     </main>
   );

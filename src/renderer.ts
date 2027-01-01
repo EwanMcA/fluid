@@ -1,5 +1,5 @@
 import Simulation from "./simulation";
-import { Dye } from "./types";
+import { Colour, SimulationState } from "./types";
 
 // Canvas pixels per simulation cell, the same both ways so that shapes keep
 // their proportions.
@@ -18,6 +18,36 @@ const MINOR_LINE_COLOUR = "#e7ecf3";
 const MAJOR_LINE_COLOUR = "#cdd6e2";
 const MINOR_SPACING = 20;
 const MAJOR_SPACING = 100;
+
+// Ways to colour the smoke: by the stream it came from, or by how fast it moves.
+export const COLOUR_MODES = {
+  streams: { label: "Streams" },
+  speed: { label: "Speed" },
+} satisfies Record<string, { label: string }>;
+
+export type ColourMode = keyof typeof COLOUR_MODES;
+export const COLOUR_MODE_NAMES = Object.keys(COLOUR_MODES) as ColourMode[];
+export const DEFAULT_COLOUR_MODE: ColourMode = "speed";
+
+// Smoke colours from still to fastest; speeds in between are blended. Air enters
+// at speed 2 and reaches about 3 as it squeezes past a shape.
+const SPEED_COLOURS: { speed: number; colour: Colour }[] = [
+  { speed: 0, colour: [0.22, 0.27, 0.62] }, // blue
+  { speed: 1.2, colour: [0.2, 0.6, 0.68] }, // teal
+  { speed: 2.3, colour: [0.93, 0.76, 0.33] }, // yellow
+  { speed: 3, colour: [0.78, 0.2, 0.2] }, // red
+];
+const MAX_SPEED = SPEED_COLOURS[SPEED_COLOURS.length - 1].speed;
+const SPEED_STEPS = 256;
+
+// The speed colours as a CSS gradient, slowest on the left, for the legend.
+export const SPEED_GRADIENT = `linear-gradient(to right, ${SPEED_COLOURS.map(
+  ({ speed, colour }) =>
+    `rgb(${colour.map((c) => Math.round(c * 255)).join(" ")}) ${(speed / MAX_SPEED) * 100}%`,
+).join(", ")})`;
+
+// The darkest channel of undiluted stream smoke is about this bright.
+const FULL_SMOKE_BRIGHTNESS = 0.3;
 
 // The size of the canvas needed to show a simulation grid.
 export const canvasSize = (gridWidth: number, gridHeight: number) => ({
@@ -50,8 +80,10 @@ const drawPaper = (width: number, height: number) => {
 
   const drawLines = (spacing: number, colour: string) => {
     ctx.fillStyle = colour;
-    for (let x = spacing; x < width; x += spacing) ctx.fillRect(x, 0, 1, height);
-    for (let y = spacing; y < height; y += spacing) ctx.fillRect(0, y, width, 1);
+    for (let x = spacing; x < width; x += spacing)
+      ctx.fillRect(x, 0, 1, height);
+    for (let y = spacing; y < height; y += spacing)
+      ctx.fillRect(0, y, width, 1);
   };
   drawLines(MINOR_SPACING, MINOR_LINE_COLOUR);
   drawLines(MAJOR_SPACING, MAJOR_LINE_COLOUR);
@@ -104,6 +136,27 @@ const drawObstacle = (
   return ctx.canvas;
 };
 
+// Lists the speed colours in small steps, as red, green, blue, red, and so on.
+// Looking colours up here is quicker than blending them for every cell.
+const createSpeedTable = () => {
+  const table = new Float32Array(SPEED_STEPS * 3);
+  for (let step = 0; step < SPEED_STEPS; step++) {
+    const speed = (step / (SPEED_STEPS - 1)) * MAX_SPEED;
+    // the first colour at or above this speed, and the one below it
+    const upper = Math.max(
+      SPEED_COLOURS.findIndex((stop) => stop.speed >= speed),
+      1,
+    );
+    const from = SPEED_COLOURS[upper - 1];
+    const to = SPEED_COLOURS[upper];
+    const blend = (speed - from.speed) / (to.speed - from.speed);
+    for (let c = 0; c < 3; c++) {
+      table[step * 3 + c] = from.colour[c] * (1 - blend) + to.colour[c] * blend;
+    }
+  }
+  return table;
+};
+
 // Solid cells hold no smoke. Pairs each one that touches the fluid with its
 // fluid neighbours, whose colour it borrows when drawn; otherwise smoothing
 // would leave a pale outline around the obstacle.
@@ -143,28 +196,78 @@ export const createRenderer = (
   const smokeImage = smoke.createImageData(gridWidth, gridHeight);
   smokeImage.data.fill(255);
 
-  const updateSmoke = (dye: Dye) => {
-    const { data } = smokeImage;
-    const pixelOf = (cell: number) =>
-      (Math.floor(cell / gridHeight) + (cell % gridHeight) * gridWidth) * 4;
+  const speedTable = createSpeedTable();
 
+  const pixelOf = (cell: number) =>
+    (Math.floor(cell / gridHeight) + (cell % gridHeight) * gridWidth) * 4;
+
+  const colourByStream = ({ dye }: SimulationState) => {
+    const { data } = smokeImage;
     dye.forEach((channel, c) => {
       for (let i = 0; i < gridWidth; i++) {
         for (let j = 0; j < gridHeight; j++) {
           data[(i + j * gridWidth) * 4 + c] = channel[i * gridHeight + j] * 255;
         }
       }
-      for (const { cell, neighbours } of solidEdges) {
-        let total = 0;
-        for (const neighbour of neighbours) total += channel[neighbour];
-        data[pixelOf(cell) + c] = (total / neighbours.length) * 255;
-      }
     });
+  };
+
+  const colourBySpeed = ({ dye, hVelocity, vVelocity }: SimulationState) => {
+    const { data } = smokeImage;
+    const [red, green, blue] = dye;
+    const clampToShown = (n: number, size: number) =>
+      Math.min(Math.max(n, MARGIN), size - MARGIN - 1);
+
+    // The hidden outermost cells copy the nearest shown cell, because
+    // smoothing blends them into the edge of the picture.
+    for (let i = 0; i < gridWidth; i++) {
+      const column = clampToShown(i, gridWidth) * gridHeight;
+      for (let j = 0; j < gridHeight; j++) {
+        const cell = column + clampToShown(j, gridHeight);
+        // velocities are stored on cell edges, so average opposite edges
+        const speed = Math.hypot(
+          (hVelocity[cell] + hVelocity[cell + gridHeight]) / 2,
+          (vVelocity[cell] + vVelocity[cell + 1]) / 2,
+        );
+        const step = Math.round(
+          Math.min(speed / MAX_SPEED, 1) * (SPEED_STEPS - 1),
+        );
+        // amount of smoke, from 0 to 1, judged by how dark the dye is
+        const darkest = Math.min(red[cell], green[cell], blue[cell]);
+        const amount = Math.min((1 - darkest) / (1 - FULL_SMOKE_BRIGHTNESS), 1);
+
+        const pixel = (i + j * gridWidth) * 4;
+        for (let c = 0; c < 3; c++) {
+          const colour = speedTable[step * 3 + c];
+          data[pixel + c] = (1 - amount * (1 - colour)) * 255;
+        }
+      }
+    }
+  };
+
+  const fillSolidEdges = () => {
+    const { data } = smokeImage;
+    for (const { cell, neighbours } of solidEdges) {
+      for (let c = 0; c < 3; c++) {
+        let total = 0;
+        for (const neighbour of neighbours) {
+          total += data[pixelOf(neighbour) + c];
+        }
+        data[pixelOf(cell) + c] = total / neighbours.length;
+      }
+    }
+  };
+
+  const updateSmoke = (colourMode: ColourMode) => {
+    const state = simulation.getState();
+    if (colourMode === "speed") colourBySpeed(state);
+    else colourByStream(state);
+    fillSolidEdges();
     smoke.putImageData(smokeImage, 0, 0);
   };
 
-  return () => {
-    updateSmoke(simulation.getState().dye);
+  return (colourMode: ColourMode) => {
+    updateSmoke(colourMode);
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";

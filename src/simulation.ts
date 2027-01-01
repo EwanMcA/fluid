@@ -7,13 +7,13 @@ const RELAXATION_FACTOR = 1.9;
 // Smoke streams entering from the left, listed top to bottom. They are centred
 // on the middle of the grid; sizes are fractions of the grid's height.
 const STREAM_COLOURS: Colour[] = [
-  [0.9, 0.1, 0.15], // red
-  [1.0, 0.5, 0.0], // orange
-  [0.95, 0.8, 0.0], // yellow
-  [0.1, 0.65, 0.25], // green
-  [0.0, 0.65, 0.85], // cyan
-  [0.1, 0.25, 0.85], // blue
-  [0.55, 0.15, 0.75], // purple
+  [0.7, 0.28, 0.3], // red
+  [0.78, 0.5, 0.27], // orange
+  [0.76, 0.66, 0.3], // yellow
+  [0.33, 0.55, 0.38], // green
+  [0.3, 0.56, 0.64], // cyan
+  [0.3, 0.38, 0.64], // blue
+  [0.5, 0.33, 0.58], // purple
 ];
 const STREAM_THICKNESS = 0.03;
 const STREAM_SPACING = 0.07; // centre to centre

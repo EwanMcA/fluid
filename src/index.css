@@ -23,15 +23,9 @@ a:hover {
 }
 
 body {
-  align-items: center;
   background-color: #090909;
   color: #ddd;
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
 }
 
 button {

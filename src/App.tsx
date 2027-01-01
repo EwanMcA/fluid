@@ -21,7 +21,7 @@ function App() {
     const ctx = canvasRef.current?.getContext("2d");
     const simulation = new Simulation(WIDTH, HEIGHT, 40, shape);
 
-    const onMouseMove = (e: MouseEvent) => {
+    const onPointer = (e: PointerEvent) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       // read the rect on every event so scrolling/layout changes are honoured,
@@ -31,7 +31,9 @@ function App() {
       const y = ((e.clientY - rect.top) / rect.height) * HEIGHT;
       simulation.addSmoke(x, y);
     };
-    window.addEventListener("mousemove", onMouseMove);
+    // pointer events cover mouse, touch and pen; pointerdown makes taps work
+    window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("pointermove", onPointer);
 
     let frameId = 0;
     const update = () => {
@@ -48,30 +50,39 @@ function App() {
 
     // Without this, every remount (React StrictMode mounts effects twice in
     // development, as does hot reloading) left another simulation running
-    // and drawing to the same canvas, plus another mouse listener.
+    // and drawing to the same canvas, plus more pointer listeners.
     return () => {
       cancelAnimationFrame(frameId);
-      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("pointermove", onPointer);
     };
   }, [shape]); // choosing a shape starts a new simulation
 
   return (
     <div className={styles.app_container}>
-      <h1>Fluid Simulation</h1>
-      <label className={styles.shape_menu}>
-        Shape
-        <select
-          value={shape}
-          onChange={(e) => setShape(e.target.value as ShapeName)}
-        >
-          {SHAPE_NAMES.map((name) => (
-            <option key={name} value={name}>
-              {SHAPES[name].label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Canvas canvasRef={canvasRef} width={WIDTH*scaleX} height={HEIGHT*scaleY} />
+      <header className={styles.header}>
+        <h1>Fluid Simulation</h1>
+        <label className={styles.shape_menu}>
+          Shape
+          <select
+            value={shape}
+            onChange={(e) => setShape(e.target.value as ShapeName)}
+          >
+            {SHAPE_NAMES.map((name) => (
+              <option key={name} value={name}>
+                {SHAPES[name].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
+      <div className={styles.canvas_area}>
+        <Canvas
+          canvasRef={canvasRef}
+          width={WIDTH * scaleX}
+          height={HEIGHT * scaleY}
+        />
+      </div>
     </div>
   );
 }

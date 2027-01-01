@@ -1,3 +1,4 @@
+import { SHAPES, ShapeName } from "./shapes";
 import { Colour, Dye, SimulationState } from "./types";
 
 const GRAVITY = 9.8;
@@ -56,7 +57,12 @@ class Simulation {
   // projection skips. Computed once because the map never changes.
   private projectionScale: Float64Array;
 
-  constructor(width: number, height: number, velocityIterations: number) {
+  constructor(
+    width: number,
+    height: number,
+    velocityIterations: number,
+    shape: ShapeName,
+  ) {
     const size = width * height;
     const map = new Uint8Array(size).fill(1);
 
@@ -87,15 +93,14 @@ class Simulation {
       //map[(width - 1) * height + j] = 0;
     }
 
+    const { isSolid } = SHAPES[shape];
     for (let i = 0; i < width; i++) {
-      for (let j = 0; j < height; j++) { 
-        const x = i - width / 3;
-        const y = j - height / 2;
-        if (Math.pow(x, 2) + Math.pow(y, 2) < 200) {
+      for (let j = 0; j < height; j++) {
+        if (isSolid(i - width / 3, j - height / 2)) {
           map[i * height + j] = 0;
         }
       }
-    } 
+    }
     this.projectionScale = this.buildProjectionScale();
     this.addCurrent();
   }

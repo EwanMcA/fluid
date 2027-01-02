@@ -93,6 +93,32 @@ const anyOf =
 const wing = airfoil(76, 0.04, 0.4, 0.14, 8);
 const flap = at(47, 13, airfoil(28, 0.04, 0.4, 0.14, 32));
 
+// Side view of an ordinary saloon car, driving to the left. The bottom of the
+// wheels is at y = 0.
+const car = anyOf(
+  at(-37, -9, circle(9)), // front wheel
+  at(37, -9, circle(9)), // rear wheel
+  // body, clockwise from the front bumper
+  polygon([
+    [-62, -8],
+    [-62, -16],
+    [-59, -20],
+    [-50, -23],
+    [-28, -26],
+    [-10, -37],
+    [-3, -39.5],
+    [6, -40],
+    [16, -39],
+    [24, -36.5],
+    [42, -27.5],
+    [58, -26],
+    [61, -23],
+    [62, -10],
+    [59, -6],
+    [-59, -5],
+  ]),
+);
+
 // Side view of a Formula One car, driving to the left. Parts are at least two
 // cells thick so that air cannot leak through them.
 const formulaOneCar = anyOf(
@@ -155,9 +181,10 @@ const ground =
   (_x, y) =>
     y >= surfaceY;
 
-// The car on a road. Both sit below the centre to leave more room for air above,
-// and the road's surface is at the bottom of the wheels. The car is also moved
-// downstream a little, to keep its nose clear of the inlet.
+// The cars on a road, whose surface is at the bottom of their wheels. They sit
+// below the centre to leave more room for air above.
+const carOnRoad = anyOf(ground(50), at(0, 50, car));
+// moved downstream a little, to keep its nose clear of the inlet
 const formulaOneCarOnRoad = anyOf(
   ground(50),
   at(8, 35, scaled(1.25, formulaOneCar)),
@@ -192,6 +219,10 @@ export const SHAPES = {
   wing: {
     label: "Plane wing with flap",
     isSolid: anyOf(wing, flap),
+  },
+  car: {
+    label: "Car",
+    isSolid: carOnRoad,
   },
   formulaOneCar: {
     label: "Formula One car",

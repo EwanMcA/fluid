@@ -90,6 +90,10 @@ const drawPaper = (width: number, height: number) => {
   return ctx.canvas;
 };
 
+// The nearest column or row that is shown, given the grid's width or height.
+const clampToShown = (n: number, size: number) =>
+  Math.min(Math.max(n, MARGIN), size - MARGIN - 1);
+
 // Draws the obstacle from its exact outline rather than from the grid cells it
 // fills, with each pixel's opacity set by how much of it is covered.
 const drawObstacle = (
@@ -100,36 +104,65 @@ const drawObstacle = (
   const ctx = createLayer(width, height);
   ctx.fillStyle = OBSTACLE_COLOUR;
 
-  // the outline passes within a cell of the solid cells, so find their extent
-  // and only sample there
+  const { width: gridWidth, height: gridHeight } = simulation;
   const { map } = simulation.getState();
-  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (let i = 1; i < simulation.width - 1; i++) {
-    for (let j = 1; j < simulation.height - 1; j++) {
-      if (map[i * simulation.height + j] !== 0) continue;
-      left = Math.min(left, i);
-      right = Math.max(right, i);
-      top = Math.min(top, j);
-      bottom = Math.max(bottom, j);
-    }
-  }
-  const firstPixel = (cell: number) => (cell - 1 - MARGIN) * CELL_SIZE;
-  const endPixel = (cell: number) => (cell + 2 - MARGIN) * CELL_SIZE;
 
-  for (let pixelX = firstPixel(left); pixelX < endPixel(right); pixelX++) {
-    for (let pixelY = firstPixel(top); pixelY < endPixel(bottom); pixelY++) {
-      let covered = 0;
-      for (let a = 0; a < OBSTACLE_SAMPLES; a++) {
-        for (let b = 0; b < OBSTACLE_SAMPLES; b++) {
-          // whole numbers are the centres of cells, hence the half
-          const x = (pixelX + (a + 0.5) / OBSTACLE_SAMPLES) / CELL_SIZE - 0.5;
-          const y = (pixelY + (b + 0.5) / OBSTACLE_SAMPLES) / CELL_SIZE - 0.5;
-          if (simulation.isObstacle(x + MARGIN, y + MARGIN)) covered++;
-        }
+  // how many of the cells in the 3 x 3 block around a cell are solid; the
+  // hidden outermost cells are always solid, so the nearest shown cell stands in
+  const countSolid = (i: number, j: number) => {
+    let solid = 0;
+    for (let di = -1; di <= 1; di++) {
+      for (let dj = -1; dj <= 1; dj++) {
+        const column = clampToShown(i + di, gridWidth);
+        const row = clampToShown(j + dj, gridHeight);
+        if (map[column * gridHeight + row] === 0) solid++;
       }
-      if (covered > 0) {
-        ctx.globalAlpha = covered / OBSTACLE_SAMPLES ** 2;
-        ctx.fillRect(pixelX, pixelY, 1, 1);
+    }
+    return solid;
+  };
+
+  // whether all four corners of a cell are solid; they may not be where there is
+  // a gap thinner than a cell, such as where a wheel meets the road
+  const hasSolidCorners = (i: number, j: number) =>
+    [-0.5, 0.5].every((di) =>
+      [-0.5, 0.5].every((dj) => simulation.isObstacle(i + di, j + dj)),
+    );
+
+  // the share of a pixel that the obstacle covers, from 0 to 1
+  const coverage = (pixelX: number, pixelY: number) => {
+    let covered = 0;
+    for (let a = 0; a < OBSTACLE_SAMPLES; a++) {
+      for (let b = 0; b < OBSTACLE_SAMPLES; b++) {
+        // whole numbers are the centres of cells, hence the half
+        const x = (pixelX + (a + 0.5) / OBSTACLE_SAMPLES) / CELL_SIZE - 0.5;
+        const y = (pixelY + (b + 0.5) / OBSTACLE_SAMPLES) / CELL_SIZE - 0.5;
+        if (simulation.isObstacle(x + MARGIN, y + MARGIN)) covered++;
+      }
+    }
+    return covered / OBSTACLE_SAMPLES ** 2;
+  };
+
+  for (let i = MARGIN; i < gridWidth - MARGIN; i++) {
+    for (let j = MARGIN; j < gridHeight - MARGIN; j++) {
+      const solid = countSolid(i, j);
+      if (solid === 0) continue;
+
+      const left = (i - MARGIN) * CELL_SIZE;
+      const top = (j - MARGIN) * CELL_SIZE;
+      // the outline passes within a cell of the solid cells' edge, so only
+      // sample there; sampling every pixel is slow for large obstacles
+      if (solid === 9 && hasSolidCorners(i, j)) {
+        ctx.globalAlpha = 1;
+        ctx.fillRect(left, top, CELL_SIZE, CELL_SIZE);
+        continue;
+      }
+      for (let pixelX = left; pixelX < left + CELL_SIZE; pixelX++) {
+        for (let pixelY = top; pixelY < top + CELL_SIZE; pixelY++) {
+          const alpha = coverage(pixelX, pixelY);
+          if (alpha === 0) continue;
+          ctx.globalAlpha = alpha;
+          ctx.fillRect(pixelX, pixelY, 1, 1);
+        }
       }
     }
   }
@@ -215,8 +248,6 @@ export const createRenderer = (
   const colourBySpeed = ({ dye, hVelocity, vVelocity }: SimulationState) => {
     const { data } = smokeImage;
     const [red, green, blue] = dye;
-    const clampToShown = (n: number, size: number) =>
-      Math.min(Math.max(n, MARGIN), size - MARGIN - 1);
 
     // The hidden outermost cells copy the nearest shown cell, because
     // smoothing blends them into the edge of the picture.
